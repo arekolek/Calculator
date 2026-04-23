@@ -4,4 +4,6 @@
     <color name="colorPrimary">#607D8B</color>
     <color name="colorAccent">#FF4081</color>
     <color name="numberBackground">@color/colorPrimaryDark</color>
+    <color name="operatorBackground">@color/colorAccent</color>
+    <color name="operatorButtonColor">@color/colorAccent</color>
 </resources>

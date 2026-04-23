@@ -84,6 +84,14 @@ obj/
 .idea/sqlDataSources.xml
 .idea/dynamic.xml
 .idea/uiDesigner.xml
+.idea/assetWizardSettings.xml
+.idea/copilot*.xml
+
+# Release artifacts
+app/release/
+
+# Screenshots (not source)
+Screenshot_*.png
 
 # OS-specific files
 .DS_Store

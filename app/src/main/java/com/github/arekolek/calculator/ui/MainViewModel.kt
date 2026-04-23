@@ -1,52 +1,37 @@
 package com.github.arekolek.calculator.ui
 
-import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.toLiveData
+import androidx.lifecycle.viewModelScope
 import com.github.arekolek.calculator.math.Evaluator
 import com.github.arekolek.calculator.math.ExpressionEvaluationException
-import io.reactivex.Scheduler
-import io.reactivex.disposables.CompositeDisposable
-import io.reactivex.processors.PublishProcessor
-import io.reactivex.rxkotlin.plusAssign
-import io.reactivex.schedulers.Schedulers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.min
 
 class MainViewModel(
-    private val evaluator: Evaluator,
-    scheduler: Scheduler = Schedulers.single()
+    private val evaluator: Evaluator
 ) : ViewModel() {
 
-    private val processor = PublishProcessor.create<KeyPress>()
-
-    private var disposables = CompositeDisposable()
-
-    val state: LiveData<UiState> = processor
-        .observeOn(scheduler)
-        .scan(UiState(), this::computeNextState)
-        .publish()
-        .apply {
-            connect { disposables += it }
-        }
-        .toLiveData()
-
-    private fun computeNextState(state: UiState, key: KeyPress): UiState {
-        val expression = when (key) {
-            is Backspace -> state.expression.dropLast(1)
-            is Character -> state.expression + key.value
-        }
-        val result = try {
-            evaluator.evaluate(expression.normalize()).format()
-        } catch (e: ExpressionEvaluationException) {
-            state.result.takeUnless { expression.isEmpty() }.orEmpty()
-        }
-        return UiState(expression, result)
-    }
+    private val _state = MutableStateFlow(UiState())
+    val state: StateFlow<UiState> = _state
 
     fun onButtonClick(key: KeyPress) {
-        processor.onNext(key)
+        viewModelScope.launch {
+            val currentState = _state.value
+            val expression = when (key) {
+                is Backspace -> currentState.expression.dropLast(1)
+                is Character -> currentState.expression + key.value
+            }
+            val result = try {
+                evaluator.evaluate(expression.normalize()).format()
+            } catch (e: ExpressionEvaluationException) {
+                currentState.result.takeUnless { expression.isEmpty() }.orEmpty()
+            }
+            _state.value = UiState(expression, result)
+        }
     }
 
     private fun BigDecimal.format(length: Int = 15): String {
@@ -62,8 +47,5 @@ class MainViewModel(
             .replace('÷', '/')
     }
 
-    override fun onCleared() {
-        disposables.clear()
-    }
 
 }
