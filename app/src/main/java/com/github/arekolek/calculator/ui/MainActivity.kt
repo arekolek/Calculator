@@ -1,10 +1,13 @@
 package com.github.arekolek.calculator.ui
 
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,12 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.TextViewCompat
 
-private val NumberBackground = Color(0xFF455A64)
-private val OperatorBackground = Color(0xFFFF4081)
+internal val NumberBackground = Color(0xFF455A64)
+internal val OperatorBackground = Color(0xFFFF4081)
 
 class MainActivity : ComponentActivity() {
 
@@ -43,16 +48,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                CalculatorUI(viewModel)
+                val state by viewModel.state.collectAsState()
+                CalculatorScreen(
+                    state = state,
+                    onKeyPress = viewModel::onButtonClick
+                )
             }
         }
     }
 }
 
 @Composable
-fun CalculatorUI(viewModel: MainViewModel) {
-    val state by viewModel.state.collectAsState()
-
+fun CalculatorScreen(
+    state: UiState,
+    onKeyPress: (KeyPress) -> Unit = {}
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -60,84 +70,119 @@ fun CalculatorUI(viewModel: MainViewModel) {
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         // Expression display
-        Box(
+        AutoSizeText(
+            text = state.expression,
+            maxTextSizeSp = 48,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Text(
-                text = state.expression,
-                fontSize = 48.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+                .padding(horizontal = 8.dp)
+        )
 
         // Result display
-        Box(
+        AutoSizeText(
+            text = state.result,
+            maxTextSizeSp = 36,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.CenterEnd
-        ) {
-            Text(
-                text = state.result,
-                fontSize = 36.sp,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+                .padding(horizontal = 8.dp)
+        )
 
         // Buttons area: number pad (weight 3) + operator pad (weight 1)
-        Row(modifier = Modifier.fillMaxWidth().weight(4f)) {
-            NumPad(viewModel, Modifier.weight(3f).fillMaxHeight())
-            OpPad(viewModel, Modifier.weight(1f).fillMaxHeight())
+        Row(modifier = Modifier
+            .fillMaxWidth()
+            .weight(4f)) {
+            NumPad(Modifier
+                .weight(3f)
+                .fillMaxHeight(), onKeyPress)
+            OpPad(Modifier
+                .weight(1f)
+                .fillMaxHeight(), onKeyPress)
         }
     }
 }
 
 @Composable
-fun NumPad(vm: MainViewModel, modifier: Modifier) {
+fun NumPad(modifier: Modifier = Modifier, onKeyPress: (KeyPress) -> Unit = {}) {
     Column(modifier = modifier.background(NumberBackground)) {
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalcButton("7", Modifier.weight(1f)) { vm.onButtonClick(Character('7')) }
-            CalcButton("8", Modifier.weight(1f)) { vm.onButtonClick(Character('8')) }
-            CalcButton("9", Modifier.weight(1f)) { vm.onButtonClick(Character('9')) }
+        Row(modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
+            CalcButton("7", Modifier.weight(1f)) { onKeyPress(Character('7')) }
+            CalcButton("8", Modifier.weight(1f)) { onKeyPress(Character('8')) }
+            CalcButton("9", Modifier.weight(1f)) { onKeyPress(Character('9')) }
         }
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalcButton("4", Modifier.weight(1f)) { vm.onButtonClick(Character('4')) }
-            CalcButton("5", Modifier.weight(1f)) { vm.onButtonClick(Character('5')) }
-            CalcButton("6", Modifier.weight(1f)) { vm.onButtonClick(Character('6')) }
+        Row(modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
+            CalcButton("4", Modifier.weight(1f)) { onKeyPress(Character('4')) }
+            CalcButton("5", Modifier.weight(1f)) { onKeyPress(Character('5')) }
+            CalcButton("6", Modifier.weight(1f)) { onKeyPress(Character('6')) }
         }
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalcButton("1", Modifier.weight(1f)) { vm.onButtonClick(Character('1')) }
-            CalcButton("2", Modifier.weight(1f)) { vm.onButtonClick(Character('2')) }
-            CalcButton("3", Modifier.weight(1f)) { vm.onButtonClick(Character('3')) }
+        Row(modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
+            CalcButton("1", Modifier.weight(1f)) { onKeyPress(Character('1')) }
+            CalcButton("2", Modifier.weight(1f)) { onKeyPress(Character('2')) }
+            CalcButton("3", Modifier.weight(1f)) { onKeyPress(Character('3')) }
         }
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalcButton(".", Modifier.weight(1f)) { vm.onButtonClick(Character('.')) }
-            CalcButton("0", Modifier.weight(1f)) { vm.onButtonClick(Character('0')) }
-            CalcButton("⌫", Modifier.weight(1f)) { vm.onButtonClick(Backspace) }
+        Row(modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
+            CalcButton(".", Modifier.weight(1f)) { onKeyPress(Character('.')) }
+            CalcButton("0", Modifier.weight(1f)) { onKeyPress(Character('0')) }
+            CalcButton("⌫", Modifier.weight(1f)) { onKeyPress(Backspace) }
         }
     }
 }
 
 @Composable
-fun OpPad(vm: MainViewModel, modifier: Modifier) {
+fun OpPad(modifier: Modifier = Modifier, onKeyPress: (KeyPress) -> Unit = {}) {
     Column(modifier = modifier.background(OperatorBackground)) {
-        // Parentheses share one row
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            CalcButton("(", Modifier.weight(1f), Color.White) { vm.onButtonClick(Character('(')) }
-            CalcButton(")", Modifier.weight(1f), Color.White) { vm.onButtonClick(Character(')')) }
+        Row(modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()) {
+            CalcButton("(", Modifier.weight(1f), Color.White) { onKeyPress(Character('(')) }
+            CalcButton(")", Modifier.weight(1f), Color.White) { onKeyPress(Character(')')) }
         }
-        CalcButton("÷", Modifier.weight(1f).fillMaxWidth(), Color.White) { vm.onButtonClick(Character('÷')) }
-        CalcButton("×", Modifier.weight(1f).fillMaxWidth(), Color.White) { vm.onButtonClick(Character('×')) }
-        CalcButton("−", Modifier.weight(1f).fillMaxWidth(), Color.White) { vm.onButtonClick(Character('−')) }
-        CalcButton("+", Modifier.weight(1f).fillMaxWidth(), Color.White) { vm.onButtonClick(Character('+')) }
+        CalcButton("÷", Modifier
+            .weight(1f)
+            .fillMaxWidth(), Color.White) { onKeyPress(Character('÷')) }
+        CalcButton("×", Modifier
+            .weight(1f)
+            .fillMaxWidth(), Color.White) { onKeyPress(Character('×')) }
+        CalcButton("−", Modifier
+            .weight(1f)
+            .fillMaxWidth(), Color.White) { onKeyPress(Character('−')) }
+        CalcButton("+", Modifier
+            .weight(1f)
+            .fillMaxWidth(), Color.White) { onKeyPress(Character('+')) }
     }
+}
+
+@Composable
+fun AutoSizeText(
+    text: String,
+    maxTextSizeSp: Int,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Black
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            AppCompatTextView(context).apply {
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this, 12, maxTextSizeSp, 1, TypedValue.COMPLEX_UNIT_SP
+                )
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setTextColor(color.toArgb())
+            }
+        },
+        update = { tv ->
+            tv.text = text
+        }
+    )
 }
 
 @Composable
