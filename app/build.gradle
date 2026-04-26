@@ -55,7 +55,9 @@ android {
     }
     testOptions {
         unitTests.all {
-            useJUnitPlatform()
+            // Workaround: Paparazzi 2.0.0-alpha04 is incompatible with Gradle 9.4.1 test reporting
+            reports.html.required = false
+            reports.junitXml.outputPerTestCase = false
         }
     }
 }

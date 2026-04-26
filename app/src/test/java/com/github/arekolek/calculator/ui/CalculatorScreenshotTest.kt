@@ -2,14 +2,16 @@ package com.github.arekolek.calculator.ui
 
 import androidx.compose.material3.MaterialTheme
 import app.cash.paparazzi.Paparazzi
-import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.paparazzi.PaparazziExtension
+import org.junit.Rule
+import org.junit.Test
 
-class CalculatorScreenshotTest : FunSpec({
+class CalculatorScreenshotTest {
+
+    @get:Rule
     val paparazzi = Paparazzi()
-    extension(PaparazziExtension(paparazzi))
 
-    test("empty state") {
+    @Test
+    fun `empty state`() {
         paparazzi.snapshot {
             MaterialTheme {
                 CalculatorScreen(state = UiState())
@@ -17,7 +19,8 @@ class CalculatorScreenshotTest : FunSpec({
         }
     }
 
-    test("expression with result") {
+    @Test
+    fun `expression with result`() {
         paparazzi.snapshot {
             MaterialTheme {
                 CalculatorScreen(
@@ -30,7 +33,8 @@ class CalculatorScreenshotTest : FunSpec({
         }
     }
 
-    test("long expression") {
+    @Test
+    fun `long expression`() {
         paparazzi.snapshot {
             MaterialTheme {
                 CalculatorScreen(
@@ -42,4 +46,4 @@ class CalculatorScreenshotTest : FunSpec({
             }
         }
     }
-})
+}

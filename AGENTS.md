@@ -2,11 +2,11 @@
 
 ## Architecture Overview
 
-The app is a single-Activity Android calculator using **MVVM + Jetpack Compose + Coroutines**.
+Single-Activity Android calculator: **MVVM + Jetpack Compose + Coroutines**.
 
 ```
 UI (MainActivity + Compose)
-  └── CalculatorUI              — Composable functions collecting StateFlow
+  └── CalculatorScreen             — Composable functions collecting StateFlow
         └── MainViewModel          — Coroutines + StateFlow<UiState>
               └── Evaluator        — orchestrates the math pipeline (no Android deps)
                     ├── Tokenizer          — raw string → List<Token>
@@ -15,49 +15,49 @@ UI (MainActivity + Compose)
 ```
 
 - `UiState(expression: String, result: String)` is the single source of UI truth, exposed as `StateFlow<UiState>`.
-- All key input is modelled as the sealed class `KeyPress` (`Backspace` | `Character`).
-- Evaluation runs on `viewModelScope` (default Dispatcher.Main + default dispatcher pool).
-- All arithmetic uses `BigDecimal` for precision; result is truncated (not rounded) to 15 significant digits in `MainViewModel.format()`.
+- All key input is the sealed class `KeyPress` (`Backspace` | `Character`).
+- All arithmetic uses `BigDecimal`; result truncated to 15 significant digits in `MainViewModel.format()`.
 
 ## Key Files
 
 | Path | Purpose |
 |------|---------|
-| `app/src/main/java/…/ui/MainActivity.kt` | Compose Activity with `CalculatorUI` root composable |
-| `app/src/main/java/…/ui/MainViewModel.kt` | StateFlow-based state management, expression normalization, result formatting |
-| `app/src/main/java/…/math/Evaluator.kt` | Composes math pipeline; wraps all exceptions as `ExpressionEvaluationException` |
-| `app/src/main/java/…/ui/ViewModelFactory.kt` | Manual DI wiring (no Hilt/Dagger) |
-| `app/src/test/…/math/EvaluatorIntegrationTest.kt` | Full pipeline integration tests |
-| `app/src/test/…/ui/MainViewModelTest.kt` | ViewModel tests using `runTest` + `UnconfinedTestDispatcher` |
+| `app/src/main/java/…/ui/MainActivity.kt` | Compose Activity; `AutoSizeText` uses `AndroidView` + `AppCompatTextView` for auto-sizing |
+| `app/src/main/java/…/ui/MainViewModel.kt` | StateFlow state management, expression normalization, result formatting |
+| `app/src/main/java/…/math/Evaluator.kt` | Math pipeline; wraps exceptions as `ExpressionEvaluationException` |
+| `app/src/main/java/…/ui/ViewModelFactory.kt` | Manual DI (no Hilt/Dagger) |
+| `app/src/test/…/ui/CalculatorScreenshotTest.kt` | Paparazzi snapshot tests (JUnit 4 `@Rule`) |
+| `app/src/test/snapshots/images/` | Golden snapshot PNGs for Paparazzi verification |
 
 ## Developer Workflows
 
 ```bash
-# Run all unit tests (JVM only)
-./gradlew test
-
-# Build debug APK
-./gradlew assembleDebug
-
-# Build release bundle (requires keystore.properties)
-./gradlew bundleRelease
+./gradlew test                    # Run all unit tests (JVM only)
+./gradlew recordPaparazziDebug    # Record new golden snapshots
+./gradlew verifyPaparazziDebug    # Verify UI against golden snapshots
+./gradlew assembleDebug           # Build debug APK
+./gradlew bundleRelease           # Build release bundle (requires keystore.properties)
 ```
 
-- Signing config is read from `keystore.properties` (gitignored). Release builds silently skip signing if the file is absent.
-- `minSdk 26`, `targetSdk / compileSdk 35`.
-- Kotlin 2.0.21, AGP 8.5.0, Compose BOM `2024.09.00`, `kotlin.plugin.compose` Gradle plugin.
+- **Java 21 required** — `java.toolchain.languageVersion = 21` in `app/build.gradle`. Ensure `JAVA_HOME` points to JDK 21 (e.g. via sdkman).
+- AGP 9.2.0, Gradle 9.4.1, Kotlin 2.3.21, Compose BOM `2026.04.01`, Paparazzi `2.0.0-alpha04`.
+- `minSdk 26`, `targetSdk / compileSdk 36` (edge-to-edge enforced).
+- Signing config read from `keystore.properties` (gitignored); release builds skip signing if absent.
 
 ## Conventions & Patterns
 
-- **Expression normalization**: The UI uses special Unicode chars (`−` for minus, `×` for `*`, `÷` for `/`). `MainViewModel.normalize()` maps these to ASCII before passing to `Evaluator`.
-- **Error handling in ViewModel**: If evaluation throws `ExpressionEvaluationException`, the previous result is preserved while the expression is non-empty; result clears only when expression is empty.
-- **No DI framework**: `ViewModelFactory` manually constructs `Evaluator(Tokenizer(), NotationConverter(), PostfixEvaluator())`.
-- **UI as pure function of state**: All Compose composables are stateless and driven by `collectAsState()` from ViewModel's `StateFlow`.
-- **Unary negation is explicitly out of scope**: marked `@Ignore("Not part of the requirements")` in `EvaluatorIntegrationTest`.
+- **Expression normalization**: UI uses Unicode (`−`, `×`, `÷`). `MainViewModel.normalize()` maps to ASCII before `Evaluator`.
+- **Auto-sizing text**: Expression and result displays use `AndroidView` wrapping `AppCompatTextView` with `TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration` (12sp–48sp/36sp). Pure Compose `TextAutoSize` was insufficient.
+- **Edge-to-edge**: `enableEdgeToEdge()` + `WindowInsets.safeDrawing` padding on the root `Column`.
+- **Button ripple**: Buttons use `Modifier.clip(CircleShape).clickable()` for circular Material ripple.
+- **No DI framework**: `ViewModelFactory` manually constructs the dependency graph.
+- **Unary negation out of scope**: `@Ignore` in `EvaluatorIntegrationTest`.
 
 ## Testing Patterns
 
-- Unit tests for math components use `Tokens.kt` / `Assert.kt` test helpers — `"2 + 2".tokens` extension and `shouldEqualInt` custom assertion.
-- `EvaluatorTest` mocks all three math sub-components; `EvaluatorIntegrationTest` uses real implementations.
-- `MainViewModelTest` uses `runTest` + `UnconfinedTestDispatcher` with `Dispatchers.setMain`/`resetMain` to test `viewModelScope` coroutines; collects `StateFlow` emissions via `launch`.
+- **Paparazzi snapshot tests** use **JUnit 4** (`@get:Rule val paparazzi = Paparazzi()`) — Paparazzi is a JUnit 4 `TestRule`.
+- **Paparazzi workaround**: `reports.html.required = false` and `reports.junitXml.outputPerTestCase = false` in `testOptions` to avoid `TestResultsProvider.hasOutput` crash with Gradle 9.4.1.
+- Math test helpers in `Tokens.kt` / `Assert.kt` — `"2 + 2".tokens` extension, `shouldEqualInt` assertion.
+- `EvaluatorTest` mocks sub-components; `EvaluatorIntegrationTest` uses real implementations.
+- `MainViewModelTest` uses `runTest` + `UnconfinedTestDispatcher` with `Dispatchers.setMain`/`resetMain`.
 - Test libraries: Kluent, AssertJ, Mockito-Kotlin 2, `mockito-inline` 5.x, `kotlinx-coroutines-test`.
