@@ -1,9 +1,11 @@
 package com.github.arekolek.calculator.ui
 
+import android.graphics.Color.TRANSPARENT
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -14,12 +16,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -44,7 +47,13 @@ class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<MainViewModel> { ViewModelFactory() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // App is always light-themed regardless of system dark mode, so force dark
+        // (visible-on-light) system bar icons rather than the default auto() behavior,
+        // which picks icon color based on the device's theme and can turn invisible.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
@@ -63,11 +72,14 @@ fun CalculatorScreen(
     state: UiState,
     onKeyPress: (KeyPress) -> Unit = {}
 ) {
+    // Applied per-section below (not to the whole screen) so the number/operator pad
+    // colors bleed under the status/nav bars instead of leaving a plain white gutter there.
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.White)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         // Expression display
         AutoSizeText(
@@ -76,6 +88,7 @@ fun CalculatorScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+                .padding(top = insets.calculateTopPadding())
                 .padding(horizontal = 8.dp)
         )
 
@@ -95,17 +108,19 @@ fun CalculatorScreen(
             .weight(4f)) {
             NumPad(Modifier
                 .weight(3f)
-                .fillMaxHeight(), onKeyPress)
+                .fillMaxHeight(), insets.calculateBottomPadding(), onKeyPress)
             OpPad(Modifier
                 .weight(1f)
-                .fillMaxHeight(), onKeyPress)
+                .fillMaxHeight(), insets.calculateBottomPadding(), onKeyPress)
         }
     }
 }
 
 @Composable
-fun NumPad(modifier: Modifier = Modifier, onKeyPress: (KeyPress) -> Unit = {}) {
-    Column(modifier = modifier.background(NumberBackground)) {
+fun NumPad(modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, onKeyPress: (KeyPress) -> Unit = {}) {
+    Column(modifier = modifier
+        .background(NumberBackground)
+        .padding(bottom = bottomInset)) {
         Row(modifier = Modifier
             .weight(1f)
             .fillMaxWidth()) {
@@ -138,8 +153,10 @@ fun NumPad(modifier: Modifier = Modifier, onKeyPress: (KeyPress) -> Unit = {}) {
 }
 
 @Composable
-fun OpPad(modifier: Modifier = Modifier, onKeyPress: (KeyPress) -> Unit = {}) {
-    Column(modifier = modifier.background(OperatorBackground)) {
+fun OpPad(modifier: Modifier = Modifier, bottomInset: Dp = 0.dp, onKeyPress: (KeyPress) -> Unit = {}) {
+    Column(modifier = modifier
+        .background(OperatorBackground)
+        .padding(bottom = bottomInset)) {
         Row(modifier = Modifier
             .weight(1f)
             .fillMaxWidth()) {
