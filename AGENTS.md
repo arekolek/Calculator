@@ -39,6 +39,7 @@ UI (MainActivity + Compose)
 ./gradlew bundleRelease           # Build release bundle (requires keystore.properties)
 ```
 
+- **Pull requests**: GitHub Actions runs `:app:testDebugUnitTest` on every pull request (`.github/workflows/pr-check.yml`), without secrets.
 - **Java 21 required** — `java.toolchain.languageVersion = 21` in `app/build.gradle`. Ensure `JAVA_HOME` points to JDK 21 (e.g. via sdkman).
 - AGP 9.2.0, Gradle 9.4.1, Kotlin 2.3.21, Compose BOM `2026.04.01`, Paparazzi `2.0.0-alpha04`.
 - `minSdk 26`, `targetSdk / compileSdk 36` (edge-to-edge enforced).
